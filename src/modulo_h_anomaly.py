@@ -413,6 +413,9 @@ def run_h2():
             'context_score': context_score,
             'news_light_count': news_light_count,
             'combined_score': combined_score,
+            'h2_price_change': round(price_change, 6),
+            'h2_volume_ratio': round(volume_ratio, 4),
+            'h2_is_anomaly': bool(is_anomaly),
         }
         (enriched if is_anomaly else rejected).append(item)
 
@@ -421,14 +424,35 @@ def run_h2():
 
     for c in enriched + rejected:
         status = 'promosso_a_B' if c['id'] in promoted_ids else 'scartato_h2'
+        payload = {
+            'anomaly_score': c['anomaly_score'],
+            'context_score': c['context_score'],
+            'news_light_count': c['news_light_count'],
+            'scoring_weights_version': SCORING_WEIGHTS_VERSION,
+            'status': status,
+        }
+        # Tracciabilita' (solo osservazione, non influisce sulla decisione): direzione con segno, volume ratio,
+        # esito della soglia e motivo dello scarto al momento di H2. Se le colonne non esistono ancora nel DB,
+        # si ripete l'aggiornamento senza di esse: la pipeline non deve mai rompersi per questo.
+        if status == 'promosso_a_B':
+            reason = 'promosso'
+        elif c['h2_is_anomaly']:
+            reason = 'oltre_top_n'
+        else:
+            reason = 'sotto_soglia'
+        extra = {
+            'h2_price_change': c['h2_price_change'],
+            'h2_volume_ratio': c['h2_volume_ratio'],
+            'h2_is_anomaly': c['h2_is_anomaly'],
+            'h2_reason': reason,
+            'h2_processed_at': now.isoformat(),
+        }
         try:
-            supabase.table('screening_candidates').update({
-                'anomaly_score': c['anomaly_score'],
-                'context_score': c['context_score'],
-                'news_light_count': c['news_light_count'],
-                'scoring_weights_version': SCORING_WEIGHTS_VERSION,
-                'status': status,
-            }).eq('id', c['id']).execute()
+            try:
+                supabase.table('screening_candidates').update({**payload, **extra}).eq('id', c['id']).execute()
+            except Exception as e_extra:
+                print(f"⚠️ H2 {c['ticker']}: colonne di tracciabilita' non scrivibili ({e_extra}); riprovo senza")
+                supabase.table('screening_candidates').update(payload).eq('id', c['id']).execute()
         except Exception as e:
             errors.append((c['ticker'], f"aggiornamento stato: {e}"))
 
