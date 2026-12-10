@@ -24,6 +24,12 @@ Come funziona (una volta al giorno, prima dell'apertura):
 
 Fail-open ovunque possibile: un ticker/paese/fonte che fallisce viene
 saltato con un dato neutro, non blocca l'intero briefing.
+
+Fallback deterministico (se Gemini non risponde o risponde in modo non valido):
+la shortlist viene costruita senza AI da variazioni 1gg/5gg, earnings, ultimo
+segnale SAPTA e tono GDELT; ogni motivazione e' marcata col prefisso
+FALLBACK_PREFIX e il run scrive un'annotazione GitHub (::warning::) e una riga
+nel riepilogo del job, cosi' si vede se il briefing e' di Gemini o del fallback.
 """
 import os
 import sys
@@ -38,6 +44,7 @@ from universe import get_universe, get_universe_metadata
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"
 BRIEFING_TOP_N = 8
 EARNINGS_HORIZON_DAYS = 1
+FALLBACK_PREFIX = "[Automatico: Gemini non disponibile] "
 
 _GDELT_CACHE = {}
 
@@ -201,6 +208,84 @@ def call_gemini(prompt, attempts=4, waits=(5, 15, 45)):
     return None
 
 
+def get_latest_signals():
+    """Ultimo segnale SAPTA per ticker (signals_raw, ultimi 3 giorni). Fail-open: {} se la lettura fallisce."""
+    try:
+        since = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+        resp = (supabase.table('signals_raw')
+                .select('ticker,action,rsi,timestamp')
+                .gte('timestamp', since)
+                .order('timestamp', desc=True)
+                .limit(5000)
+                .execute())
+    except Exception as e:
+        print(f"⚠️ Errore lettura segnali SAPTA per il fallback: {e}")
+        return {}
+    latest = {}
+    for row in resp.data or []:
+        t = row.get('ticker')
+        if t and t not in latest:
+            latest[t] = {'action': row.get('action'), 'rsi': row.get('rsi')}
+    return latest
+
+
+def validate_shortlist(shortlist, rows):
+    """Tiene solo gli elementi {'ticker','motivazione'} con ticker presente in rows, senza doppioni. Lista vuota se la risposta non e' valida."""
+    if not isinstance(shortlist, list):
+        return []
+    valid_tickers = {r['ticker'] for r in rows}
+    out, seen = [], set()
+    for item in shortlist:
+        if not isinstance(item, dict):
+            continue
+        t = str(item.get('ticker', '')).strip()
+        if t in valid_tickers and t not in seen:
+            seen.add(t)
+            out.append({'ticker': t, 'motivazione': str(item.get('motivazione', '')).strip()})
+    return out
+
+
+def fallback_shortlist(rows, headlines, signals=None, top_n=BRIEFING_TOP_N):
+    """Shortlist deterministica, senza AI. Punteggio = |var1gg| + 0.3*|var5gg| + 1.5 se earnings oggi
+    + 1.0 se l'ultimo segnale SAPTA e' BUY/COMPRA. Parita' risolte per ticker (ordine stabile)."""
+    signals = signals or {}
+
+    def score(r):
+        sig = (signals.get(r['ticker']) or {}).get('action') or ''
+        return (abs(r['chg_1d'] or 0) + 0.3 * abs(r['chg_5d'] or 0)
+                + (1.5 if r.get('earnings') else 0) + (1.0 if sig.upper().startswith(('BUY', 'COMPRA')) else 0))
+
+    ranked = sorted(rows, key=lambda r: (-score(r), r['ticker']))
+    out = []
+    for r in ranked[:top_n]:
+        parti = [f"var 1gg {r['chg_1d']:+.2f}%"]
+        if r.get('chg_5d') is not None:
+            parti.append(f"var 5gg {r['chg_5d']:+.2f}%")
+        if r.get('earnings'):
+            parti.append("earnings imminenti")
+        sig = signals.get(r['ticker']) or {}
+        if sig.get('action'):
+            rsi = f", RSI {float(sig['rsi']):.0f}" if sig.get('rsi') is not None else ""
+            parti.append(f"ultimo segnale SAPTA {sig['action']}{rsi}")
+        parti.append(f"tono GDELT paese {r['gdelt']:+.2f}")
+        out.append({'ticker': r['ticker'], 'motivazione': FALLBACK_PREFIX + "; ".join(parti) + "."})
+    return out
+
+
+def _report_source(source):
+    """Rende visibile nel log, nell'annotazione e nel riepilogo del job se il briefing e' di Gemini o del fallback."""
+    print(f"   Fonte briefing: {source}")
+    if source != 'gemini':
+        print("::warning title=Briefing da fallback::Gemini non disponibile, briefing generato dal fallback deterministico")
+    path = os.environ.get('GITHUB_STEP_SUMMARY')
+    if path:
+        try:
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(f"Briefing prodotto da: **{source}**\n")
+        except Exception:
+            pass
+
+
 def run_briefing():
     print("📋 Modulo Briefing: avvio...")
     universe = get_universe()
@@ -230,9 +315,19 @@ def run_briefing():
 
     print(f"   {len(rows)} ticker con dati sufficienti, {len(headlines)} headline macro")
     prompt = build_prompt(rows, headlines)
-    shortlist = call_gemini(prompt)
+    simulate = os.environ.get('BRIEFING_SIMULATE_GEMINI_DOWN') == '1'   # solo prova manuale: Gemini "giu'" e nessuna scrittura su daily_briefing
+    shortlist = [] if simulate else validate_shortlist(call_gemini(prompt), rows)
+    source = 'gemini'
     if not shortlist:
-        return False
+        print("⚠️ Gemini non ha fornito una shortlist valida: uso il fallback deterministico")
+        shortlist = fallback_shortlist(rows, headlines, get_latest_signals())
+        source = 'fallback'
+    _report_source(source)
+    if simulate:
+        for i, item in enumerate(shortlist[:BRIEFING_TOP_N], start=1):
+            print(f"   [SIMULAZIONE, non scritto] {i}. {item['ticker']}: {item['motivazione']}")
+        print("✅ Simulazione completata (daily_briefing non modificato)")
+        return len(shortlist) > 0
 
     today = datetime.now(timezone.utc).date().isoformat()
     # Rimuove eventuale briefing già generato oggi (un solo run al giorno atteso,
