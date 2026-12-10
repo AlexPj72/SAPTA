@@ -8,6 +8,11 @@ on:
     # restano validi come "da osservare in giornata", non solo per l'apertura.
     - cron: '0 6 * * 1-5'
   workflow_dispatch:
+    inputs:
+      simulate_gemini_down:
+        description: 'Prova del fallback: simula Gemini non disponibile, NON scrive su daily_briefing'
+        type: boolean
+        default: false
 
 concurrency:
   group: sapta-briefing
@@ -40,4 +45,5 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NEWSAPI_KEY: ${{ secrets.NEWSAPI_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BRIEFING_SIMULATE_GEMINI_DOWN: ${{ inputs.simulate_gemini_down && '1' || '0' }}
         run: python src/modulo_briefing.py

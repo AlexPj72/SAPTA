@@ -100,20 +100,52 @@ function pf_position_charts($pid) {   // dati per i grafici delle sole posizioni
     }
     return $out;
 }
-function pf_price_status($market, $price_as_of) {   // stato del prezzo: aggiornato / non aggiornato (borsa aperta) / ultima chiusura (borsa chiusa)
+// BEGIN pf_market  (calendario = specchio di src/market_calendar.py: tests/test_price_status_php.py verifica che coincidano)
+const PF_CAL_VERIFIED_UNTIL = '2026-12-31';   // oltre questa data festivi e chiusure anticipate non sono noti: si usa solo il giorno feriale
+const PF_STALE_MIN = ['USA' => 45, 'EU' => 60];          // oltre questa eta' (min dall'INIZIO della candela) a borsa aperta = in ritardo. Misurato: barre USA in DB ~17 min dopo l'inizio, .MI ~32 (max 48)
+const PF_OPEN_GRACE_MIN = ['USA' => 25, 'EU' => 50];     // dopo l'apertura la prima candela arriva in DB con questo ritardo: fino ad allora l'ultimo prezzo e' della seduta precedente e non e' "in ritardo"
+function pf_cal($market) {
+    $cal = [
+        'USA' => ['tz' => 'America/New_York', 'open' => 570, 'close' => 960,
+            'holidays' => ['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25'],
+            'early' => ['2026-07-02' => 780, '2026-11-27' => 780, '2026-12-24' => 780]],
+        'EU' => ['tz' => 'Europe/Rome', 'open' => 540, 'close' => 1050,
+            'holidays' => ['2026-01-01', '2026-04-03', '2026-04-06', '2026-05-01', '2026-12-24', '2026-12-25', '2026-12-31'],
+            'early' => []],
+    ];
+    return $cal[$market === 'EU' ? 'EU' : 'USA'];
+}
+function pf_market_state($market, DateTime $now) {   // ['state' => open|closed|holiday, 'open_ts' => timestamp apertura odierna (solo se open)]
+    $c = pf_cal($market);
+    $loc = (clone $now)->setTimezone(new DateTimeZone($c['tz']));
+    $d = $loc->format('Y-m-d');
+    $min = (int)$loc->format('G') * 60 + (int)$loc->format('i');
+    if ((int)$loc->format('N') >= 6) return ['state' => 'closed', 'open_ts' => null];
+    $known = $d <= PF_CAL_VERIFIED_UNTIL;
+    if ($known && in_array($d, $c['holidays'], true)) return ['state' => 'holiday', 'open_ts' => null];
+    $close = ($known && isset($c['early'][$d])) ? $c['early'][$d] : $c['close'];
+    if ($min >= $c['open'] && $min < $close) {
+        $o = clone $loc; $o->setTime(intdiv($c['open'], 60), $c['open'] % 60, 0);
+        return ['state' => 'open', 'open_ts' => $o->getTimestamp()];
+    }
+    return ['state' => 'closed', 'open_ts' => null];
+}
+function pf_price_status($market, $price_as_of, $now = null) {   // aperto+aggiornato / aperto+in ritardo (NON AGGIORNATO) / chiuso / festivo. $now solo per i test
     if (!$price_as_of) return 'n.d.';
     $utc = new DateTimeZone('UTC');
     $ts = new DateTime((string)$price_as_of, $utc);
-    $now = new DateTime('now', $utc);
-    $tzn = $market === 'EU' ? 'Europe/Rome' : 'America/New_York';
-    $loc = (clone $now)->setTimezone(new DateTimeZone($tzn));
-    $min = (int)$loc->format('G') * 60 + (int)$loc->format('i');
-    $open = (int)$loc->format('N') <= 5 && ($market === 'EU' ? ($min >= 540 && $min < 1050) : ($min >= 570 && $min < 960));
+    $now = $now ? clone $now : new DateTime('now', $utc);
+    $m = $market === 'EU' ? 'EU' : 'USA';
+    $st = pf_market_state($m, $now);
     $age = (int)floor(($now->getTimestamp() - $ts->getTimestamp()) / 60);
     $when = $ts->setTimezone(new DateTimeZone('Europe/Rome'))->format('d/m H:i');
-    if ($open) return $age > 45 ? '⚠️ NON AGGIORNATO (' . $when . ', ' . $age . ' min fa)' : '✅ ' . $when . ' (' . $age . ' min fa)';
-    return $when . ' · ultima chiusura (borsa chiusa)';
+    if ($st['state'] === 'holiday') return $when . ' · ultima chiusura (giornata festiva)';
+    if ($st['state'] !== 'open') return $when . ' · ultima chiusura (borsa chiusa)';
+    if ($ts->getTimestamp() < $st['open_ts'] && ($now->getTimestamp() - $st['open_ts']) / 60 < PF_OPEN_GRACE_MIN[$m])
+        return '✅ ' . $when . ' · apertura in corso, attesa prima candela';
+    return $age > PF_STALE_MIN[$m] ? '⚠️ NON AGGIORNATO (' . $when . ', ' . $age . ' min fa)' : '✅ ' . $when . ' (' . $age . ' min fa)';
 }
+// END pf_market
 function pf_closed_cycles($pid) {   // cicli completati acquisto -> vendita: prezzi, rendimento al lordo delle commissioni, commissioni totali
     $ps = pf_query('portfolio_positions', ['select' => 'id,ticker,currency,opened_at,closed_at', 'portfolio_id' => 'eq.' . $pid, 'status' => 'eq.CLOSED', 'order' => 'closed_at.desc', 'limit' => 50]);
     if (!$ps) return [];
