@@ -269,8 +269,9 @@ Inoltre, in questa sessione:
   `screening_candidates` quasi sempre vuota, grafico 15 min che mostrava
   solo apertura/chiusura del giorno prima.
   **Fix**: creato un token GitHub fine-grained (solo repo SAPTA, permesso
-  Actions: Read and write, scadenza 2026-12-17 - GitHub avvisa via email
-  prima della scadenza) e un cronjob esterno su **cron-job.org** che ogni
+  Actions: Read and write; rinnovato l'11/12/2026, scadenza 2027-03-11:
+  da rinnovare entro inizio marzo 2027 e aggiornare l'header Authorization in
+  tutti i job di cron-job.org - GitHub avvisa via email prima della scadenza) e un cronjob esterno su **cron-job.org** che ogni
   15 minuti (9:00-22:00 UTC Lun-Ven, finestra estesa per coprire sia
   l'apertura di Milano che la chiusura di Wall Street) chiama
   `POST /repos/AlexPj72/SAPTA/actions/workflows/sapta_fast.yml/dispatches`
