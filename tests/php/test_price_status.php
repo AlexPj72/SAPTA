@@ -33,7 +33,17 @@ t('EU aperto, prezzo di 61 min = in ritardo',        'EU',  '2026-12-10 08:59:00
 t('EU 24/12 (festivo)',                              'EU',  '2026-12-23 16:15:00', '2026-12-24 10:00:00', 'giornata festiva', 'NON AGG');
 t('EU apertura 9:40 Roma, prezzo di ieri = grazia',  'EU',  '2026-12-09 16:15:00', '2026-12-10 08:40:00', 'apertura in corso');
 t('EU dopo 17:30 Roma = chiuso',                     'EU',  '2026-12-10 15:45:00', '2026-12-10 17:00:00', 'borsa chiusa', 'NON AGG');
-t('oltre calendario verificato: solo feriale',       'USA', '2027-01-04 15:00:00', '2027-01-04 16:00:00', 'NON AGGIORNATO');
+t('oltre calendario verificato: solo feriale',       'USA', '2028-01-04 15:00:00', '2028-01-04 16:00:00', 'NON AGGIORNATO');
+t('USA 1/1/2027 festivo',                            'USA', '2026-12-31 20:45:00', '2027-01-01 16:00:00', 'giornata festiva', 'NON AGG');
+t('EU 1/1/2027 festivo',                             'EU',  '2026-12-30 16:15:00', '2027-01-01 10:00:00', 'giornata festiva', 'NON AGG');
+t('EU 29/3/2027 Lunedi dell\'Angelo = festivo',      'EU',  '2027-03-26 16:15:00', '2027-03-29 10:00:00', 'giornata festiva', 'NON AGG');
+t('USA 29/3/2027 (stesso giorno) = aperto',          'USA', '2027-03-29 14:00:00', '2027-03-29 14:30:00', '✅');
+t('USA 26/3/2027 Good Friday festivo',               'USA', '2027-03-25 20:45:00', '2027-03-26 15:00:00', 'giornata festiva', 'NON AGG');
+t('EU 26/3/2027 Venerdi Santo festivo',              'EU',  '2027-03-25 16:15:00', '2027-03-26 10:00:00', 'giornata festiva', 'NON AGG');
+t('USA 5/7/2027 Independence Day osservato',         'USA', '2027-07-02 19:45:00', '2027-07-05 16:00:00', 'giornata festiva', 'NON AGG');
+t('USA 25/11/2027 Thanksgiving festivo',             'USA', '2027-11-24 20:45:00', '2027-11-25 16:00:00', 'giornata festiva', 'NON AGG');
+t('USA 26/11/2027 prima delle 13:00 ET = aperto',    'USA', '2027-11-26 17:15:00', '2027-11-26 17:30:00', '✅');
+t('USA 26/11/2027 dopo le 13:00 ET = chiuso',        'USA', '2027-11-26 17:45:00', '2027-11-26 18:30:00', 'borsa chiusa', 'NON AGG');
 $none = pf_price_status('USA', null);
 if ($none !== 'n.d.') { $fail++; echo "FAIL  prezzo nullo -> $none\n"; } else echo "OK    prezzo nullo -> n.d.\n";
 echo $fail ? "\n$fail test FALLITI\n" : "\ntutti i test passano\n";
