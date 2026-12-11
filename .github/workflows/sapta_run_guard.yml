@@ -1,5 +1,7 @@
 name: SAPTA Run Guard (run senza job)
 
+# Secondo livello di controllo: il primo e' cron-job.org (Fast/Slow). Lo scheduler nativo di GitHub puo' ritardare o saltare
+# i passaggi: per questo la finestra di recupero del guard e' ampia e non c'e' dipendenza da un singolo passaggio.
 on:
   schedule:
     - cron: '*/10 * * * 1-5'
@@ -12,6 +14,7 @@ concurrency:
 permissions:
   actions: write   # rilancio del workflow e annullamento delle run bloccate
   contents: read
+  checks: read     # lettura delle annotazioni dei passaggi precedenti (dedup degli alert per ID di run)
 
 jobs:
   guard:
