@@ -23,7 +23,7 @@ HOLIDAYS = {
            date(2026, 12, 24), date(2026, 12, 25), date(2026, 12, 31)},
 }
 EARLY_CLOSE = {
-    'USA': {date(2026, 7, 2): time(13, 0), date(2026, 11, 27): time(13, 0), date(2026, 12, 24): time(13, 0)},
+    'USA': {date(2026, 11, 27): time(13, 0), date(2026, 12, 24): time(13, 0)},   # NYSE/Nasdaq 2026: solo queste due (il 2/7 e' chiusura anticipata del mercato obbligazionario SIFMA, non delle azioni)
     'EU': {},
 }
 

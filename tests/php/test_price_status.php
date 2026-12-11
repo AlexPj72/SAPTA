@@ -23,8 +23,11 @@ t('USA 24/12 prima delle 13:00 ET = aperto',         'USA', '2026-12-24 17:15:00
 t('USA apertura 9:40 ET, prezzo di ieri = grazia',   'USA', '2026-12-09 20:45:00', '2026-12-10 14:40:00', 'apertura in corso', 'NON AGG');
 t('USA 9:54 ET (24 min), prezzo di ieri = grazia',   'USA', '2026-12-09 20:45:00', '2026-12-10 14:54:00', 'apertura in corso');
 t('USA 10:05 ET, prezzo di ieri = in ritardo',       'USA', '2026-12-09 20:45:00', '2026-12-10 15:05:00', 'NON AGGIORNATO');
-t('USA luglio (EDT): 2/7 chiude 13:00 EDT=17:00 UTC','USA', '2026-07-02 16:30:00', '2026-07-02 17:30:00', 'borsa chiusa');
-t('USA luglio (EDT): 2/7 16:30 UTC = aperto',        'USA', '2026-07-02 16:00:00', '2026-07-02 16:30:00', '✅');
+t('USA 2/7/2026 (EDT) NON e\' chiusura anticipata: 13:30 EDT aperto', 'USA', '2026-07-02 17:00:00', '2026-07-02 17:30:00', '✅', 'borsa chiusa');
+t('USA 2/7/2026 15:30 EDT ancora aperto',            'USA', '2026-07-02 19:00:00', '2026-07-02 19:30:00', '✅', 'borsa chiusa');
+t('USA 2/7/2026 dopo le 16:00 EDT = chiuso',         'USA', '2026-07-02 19:45:00', '2026-07-02 20:30:00', 'borsa chiusa');
+t('USA 3/7/2026 (Independence Day osservato)',       'USA', '2026-07-02 19:45:00', '2026-07-03 16:00:00', 'giornata festiva', 'NON AGG');
+t('USA 27/11/2026 chiusura anticipata 13:00 ET',     'USA', '2026-11-27 17:45:00', '2026-11-27 18:30:00', 'borsa chiusa');
 t('EU aperto, prezzo di 47 min = ok (ritardo .MI)',  'EU',  '2026-12-10 09:13:00', '2026-12-10 10:00:00', '✅', 'NON AGG');
 t('EU aperto, prezzo di 61 min = in ritardo',        'EU',  '2026-12-10 08:59:00', '2026-12-10 10:00:00', 'NON AGGIORNATO');
 t('EU 24/12 (festivo)',                              'EU',  '2026-12-23 16:15:00', '2026-12-24 10:00:00', 'giornata festiva', 'NON AGG');
