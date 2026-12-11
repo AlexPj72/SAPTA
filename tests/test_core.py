@@ -77,7 +77,7 @@ def test_chiusura_anticipata_usa():
 
 
 def test_calendario_non_verificato_non_blocca_e_viene_contato():
-    out, cnt = rec('ENI.MI', dt(2027, 1, 5, 10), dt(2027, 1, 5, 12))
+    out, cnt = rec('ENI.MI', dt(2028, 1, 5, 10), dt(2028, 1, 5, 12))    # oltre CALENDAR_VERIFIED_UNTIL (23/12/2027; prima del 2027 era il 5/1/2027)
     assert len(out) == 1 and cnt['calendario_non_verificato'] == 1
 
 

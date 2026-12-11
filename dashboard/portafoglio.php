@@ -101,16 +101,17 @@ function pf_position_charts($pid) {   // dati per i grafici delle sole posizioni
     return $out;
 }
 // BEGIN pf_market  (calendario = specchio di src/market_calendar.py: tests/test_price_status_php.py verifica che coincidano)
-const PF_CAL_VERIFIED_UNTIL = '2026-12-31';   // oltre questa data festivi e chiusure anticipate non sono noti: si usa solo il giorno feriale
+const PF_CAL_VERIFIED_UNTIL = '2027-12-23';   // oltre questa data festivi e chiusure anticipate non sono noti: si usa solo il giorno feriale
 const PF_STALE_MIN = ['USA' => 45, 'EU' => 60];          // oltre questa eta' (min dall'INIZIO della candela) a borsa aperta = in ritardo. Misurato: barre USA in DB ~17 min dopo l'inizio, .MI ~32 (max 48)
 const PF_OPEN_GRACE_MIN = ['USA' => 25, 'EU' => 50];     // dopo l'apertura la prima candela arriva in DB con questo ritardo: fino ad allora l'ultimo prezzo e' della seduta precedente e non e' "in ritardo"
 function pf_cal($market) {
     $cal = [
         'USA' => ['tz' => 'America/New_York', 'open' => 570, 'close' => 960,
-            'holidays' => ['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25'],
-            'early' => ['2026-07-02' => 780, '2026-11-27' => 780, '2026-12-24' => 780]],
+            'holidays' => ['2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+                '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24'],
+            'early' => ['2026-11-27' => 780, '2026-12-24' => 780, '2027-11-26' => 780]],
         'EU' => ['tz' => 'Europe/Rome', 'open' => 540, 'close' => 1050,
-            'holidays' => ['2026-01-01', '2026-04-03', '2026-04-06', '2026-05-01', '2026-12-24', '2026-12-25', '2026-12-31'],
+            'holidays' => ['2026-01-01', '2026-04-03', '2026-04-06', '2026-05-01', '2026-12-24', '2026-12-25', '2026-12-31', '2027-01-01', '2027-03-26', '2027-03-29'],
             'early' => []],
     ];
     return $cal[$market === 'EU' ? 'EU' : 'USA'];
